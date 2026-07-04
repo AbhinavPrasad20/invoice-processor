@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Secrets — never commit
+secrets/
+*.pem
+*.key
+*.p12
+
+# IDE
+.cursor/
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.log
+
+# Node / frontend (legacy React attempt — replaced by Python/Jinja2 UI)
+frontend/
+node_modules/
+
+# Uploads (runtime)
+uploads/
+tmp/

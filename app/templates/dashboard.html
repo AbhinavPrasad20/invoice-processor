@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ t('auth.title') }}{% endblock %}
+{% block content %}
+<div class="p-6 max-w-6xl mx-auto">
+
+  <!-- Header -->
+  <div class="mb-8">
+    <h1 class="text-2xl font-bold text-gray-900">{{ greeting }}, {{ current_user.full_name.split(' ')[0] }}</h1>
+    <p class="text-gray-500 text-sm mt-1">{{ t('dash.subtitle') }}</p>
+  </div>
+
+  <!-- Stat cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    {% set cards = [
+      ('pending',   t('dash.pending'),   t('dash.pending_sub'),   '#fef9c3', '#854d0e', 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'),
+      ('extracted', t('dash.to_approve'), t('dash.action_req') if stats.extracted > 0 else t('dash.nothing_open'), '#dbeafe', '#1e40af', 'M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z'),
+      ('validated', t('dash.approved'),  formatted_validated_value, '#dcfce7', '#166534', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'),
+      ('exported',  t('dash.exported'),  t('dash.sepa_csv'),      '#f3f4f6', '#374151', 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6'),
+    ] %}
+    {% for status, label, sub, bg, color, icon in cards %}
+    <a href="/invoices?status={{ status }}"
+       class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 hover:shadow-md transition-shadow block">
+      <div class="flex items-start justify-between">
+        <div>
+          <p class="text-sm text-gray-500 font-medium">{{ label }}</p>
+          <p class="text-3xl font-bold text-gray-900 mt-1">{{ stats[status] }}</p>
+          <p class="text-xs text-gray-400 mt-1">{{ sub }}</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:{{ bg }}">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" style="color:{{ color }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="{{ icon }}"/>
+          </svg>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Bottom row -->
+  <div class="grid lg:grid-cols-3 gap-6">
+
+    <!-- Recent invoices -->
+    <div class="lg:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <h2 class="font-semibold text-gray-900 text-sm">{{ t('dash.recent') }}</h2>
+        <a href="/invoices" class="text-xs text-brand-600 hover:text-brand-700 flex items-center gap-1 font-medium">
+          {{ t('dash.view_all') }}
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+      {% for inv in recent %}
+      <a href="/invoices/{{ inv.id }}" class="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-50 border-b border-gray-50 last:border-0 transition-colors block">
+        <div class="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-400">
+          <span class="text-xs font-bold">PDF</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium text-gray-900 truncate">
+            {{ inv.extracted_data.vendor_name if inv.extracted_data else inv.original_filename }}
+          </p>
+          <p class="text-xs text-gray-400">
+            {{ inv.extracted_data.invoice_number if inv.extracted_data else '—' }} · {{ inv.created_at[:10] }}
+          </p>
+        </div>
+        <div class="flex items-center gap-3 flex-shrink-0">
+          {% if inv.extracted_data %}
+          <span class="text-sm font-medium text-gray-700 font-mono">{{ "%.2f"|format(inv.extracted_data.gross_amount) }} {{ inv.extracted_data.currency }}</span>
+          {% endif %}
+          <span class="badge badge-{{ inv.status }}">{{ t('status.' + inv.status) }}</span>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <!-- Quick actions -->
+    <div class="space-y-4">
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+        <h2 class="font-semibold text-gray-900 text-sm mb-4">{{ t('dash.quick_actions') }}</h2>
+        <div class="space-y-2">
+          <a href="/upload" class="w-full bg-brand-600 text-white py-3 px-4 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors flex items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            {{ t('dash.upload_btn') }}
+          </a>
+          <a href="/invoices?status=extracted" class="w-full border border-gray-300 text-gray-700 bg-white py-3 px-4 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            {{ t('dash.approval_queue') }}
+            {% if stats.extracted %}
+            <span class="ml-auto bg-brand-600 text-white text-xs rounded-full px-1.5 py-0.5 font-bold">{{ stats.extracted }}</span>
+            {% endif %}
+          </a>
+          <a href="/export" class="w-full border border-gray-300 text-gray-700 bg-white py-3 px-4 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors flex items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            {{ t('dash.sepa_export') }}
+          </a>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+        <h2 class="font-semibold text-gray-900 text-sm mb-3">{{ t('dash.all_statuses') }}</h2>
+        <div class="space-y-2">
+          {% for status, label_key, cls in [('rejected', 'dash.rejected', 'text-red-500'), ('duplicate', 'dash.duplicates', 'text-purple-500')] %}
+          <a href="/invoices?status={{ status }}" class="flex items-center justify-between text-sm hover:bg-gray-50 rounded-lg px-2 py-1.5 transition-colors">
+            <span class="text-gray-600">{{ t(label_key) }}</span>
+            <span class="font-semibold {{ cls }}">{{ stats[status] }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

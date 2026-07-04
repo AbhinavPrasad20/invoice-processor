@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ t('list.title') }} — {{ t('auth.title') }}{% endblock %}
+{% block content %}
+<div class="p-6 max-w-6xl mx-auto">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">{{ t('list.title') }}</h1>
+      <p class="text-sm text-gray-500 mt-0.5">{{ invoices|length }} {{ t('list.total') }}</p>
+    </div>
+    <a href="/upload" class="bg-brand-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors self-start sm:self-auto flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+      </svg>
+      {{ t('list.upload') }}
+    </a>
+  </div>
+
+  <!-- Search -->
+  <form method="get" action="/invoices" class="relative mb-4">
+    {% if status_filter and status_filter != 'all' %}
+    <input type="hidden" name="status" value="{{ status_filter }}" />
+    {% endif %}
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+    </svg>
+    <input type="text" name="search" value="{{ search or '' }}"
+           class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-gray-400"
+           placeholder="{{ t('list.search') }}" />
+  </form>
+
+  <!-- Status filter tabs -->
+  <div class="flex gap-1.5 mb-5 overflow-x-auto pb-1 -mx-1 px-1">
+    {% for s, label in [('all', t('list.all')), ('extracted', t('status.extracted')), ('validated', t('status.validated')), ('exported', t('status.exported')), ('rejected', t('status.rejected')), ('error', t('status.error'))] %}
+    <a href="/invoices?status={{ s }}{% if search %}&search={{ search }}{% endif %}"
+       class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors
+              {% if (status_filter or 'all') == s %}bg-brand-600 text-white border-brand-600{% else %}bg-white text-gray-600 border-gray-200 hover:border-gray-300{% endif %}">
+      {{ label }}
+      <span class="ml-1 {% if (status_filter or 'all') == s %}text-blue-200{% else %}text-gray-400{% endif %}">{{ counts.get(s, counts.get('all', 0)) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    {% if not invoices %}
+    <div class="flex flex-col items-center justify-center py-20 text-gray-400">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+      </svg>
+      <p class="font-medium text-gray-500">{{ t('list.empty') }}</p>
+      <p class="text-sm mt-1">{{ t('list.adjust') }}</p>
+    </div>
+    {% else %}
+
+    <!-- Desktop table -->
+    <div class="hidden md:block overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
+            <th class="text-left px-5 py-3 font-medium">{{ t('list.vendor') }}</th>
+            <th class="text-left px-5 py-3 font-medium">{{ t('list.inv_nr') }}</th>
+            <th class="text-left px-5 py-3 font-medium">{{ t('list.date') }}</th>
+            <th class="text-right px-5 py-3 font-medium">{{ t('list.amount') }}</th>
+            <th class="text-left px-5 py-3 font-medium">{{ t('list.status') }}</th>
+            <th class="text-left px-5 py-3 font-medium">{{ t('list.source') }}</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invoices %}
+          <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer" onclick="window.location='/invoices/{{ inv.id }}'">
+            <td class="px-5 py-3.5 font-medium text-gray-900">
+              {% if inv.extracted_data %}{{ inv.extracted_data.vendor_name }}{% else %}<span class="text-gray-400 italic">{{ inv.original_filename }}</span>{% endif %}
+            </td>
+            <td class="px-5 py-3.5 font-mono text-gray-600">{{ inv.extracted_data.invoice_number if inv.extracted_data else '—' }}</td>
+            <td class="px-5 py-3.5 text-gray-500">{{ inv.created_at[:10] }}</td>
+            <td class="px-5 py-3.5 text-right font-mono font-medium text-gray-900">
+              {% if inv.extracted_data %}{{ "%.2f"|format(inv.extracted_data.gross_amount) }} {{ inv.extracted_data.currency }}{% else %}—{% endif %}
+            </td>
+            <td class="px-5 py-3.5"><span class="badge badge-{{ inv.status }}">{{ t('status.' + inv.status) }}</span></td>
+            <td class="px-5 py-3.5"><span class="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{{ t('list.source_' + inv.source) }}</span></td>
+            <td class="px-5 py-3.5 text-gray-400">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+              </svg>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile cards -->
+    <div class="md:hidden divide-y divide-gray-100">
+      {% for inv in invoices %}
+      <a href="/invoices/{{ inv.id }}" class="flex items-start gap-3 px-4 py-4 hover:bg-gray-50 transition-colors block">
+        <div class="w-9 h-9 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 flex-shrink-0 text-xs font-bold mt-0.5">PDF</div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-sm font-medium text-gray-900 truncate">{{ inv.extracted_data.vendor_name if inv.extracted_data else inv.original_filename }}</p>
+            <span class="badge badge-{{ inv.status }} flex-shrink-0">{{ t('status.' + inv.status) }}</span>
+          </div>
+          <p class="text-xs text-gray-400 mt-0.5">{{ inv.extracted_data.invoice_number if inv.extracted_data else '—' }} · {{ inv.created_at[:10] }}</p>
+          {% if inv.extracted_data %}
+          <p class="text-sm font-semibold text-gray-700 mt-1 font-mono">{{ "%.2f"|format(inv.extracted_data.gross_amount) }} {{ inv.extracted_data.currency }}</p>
+          {% endif %}
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

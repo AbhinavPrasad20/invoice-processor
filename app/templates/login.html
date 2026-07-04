@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ t('auth.title') }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','system-ui','sans-serif']},colors:{brand:{50:'#eff6ff',100:'#dbeafe',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8'}}}}}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>body{font-family:'Inter',system-ui,sans-serif;}</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 flex items-center justify-center p-4 antialiased">
+
+  <!-- Language toggle — top right -->
+  <div class="fixed top-4 right-4 flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium bg-white shadow-sm">
+    <form action="/set-lang" method="post" class="inline">
+      <input type="hidden" name="lang" value="de" />
+      <button type="submit" class="px-3 py-1.5 transition-colors {% if lang == 'de' %}bg-brand-600 text-white{% else %}text-gray-500 hover:bg-gray-50{% endif %}">DE</button>
+    </form>
+    <form action="/set-lang" method="post" class="inline">
+      <input type="hidden" name="lang" value="en" />
+      <button type="submit" class="px-3 py-1.5 transition-colors {% if lang == 'en' %}bg-brand-600 text-white{% else %}text-gray-500 hover:bg-gray-50{% endif %}">EN</button>
+    </form>
+  </div>
+
+  <div class="w-full max-w-sm">
+    <!-- Logo -->
+    <div class="flex flex-col items-center mb-8">
+      <div class="w-12 h-12 bg-brand-600 rounded-2xl flex items-center justify-center shadow-lg mb-3">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-900">{{ t('auth.title') }}</h1>
+      <p class="text-sm text-gray-500 mt-1">{{ t('auth.subtitle') }}</p>
+    </div>
+
+    <!-- Login card -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-md p-6">
+      <form method="post" action="/login" class="space-y-4">
+        {% if error %}
+        <div class="flex items-center gap-2 text-red-600 text-sm bg-red-50 rounded-lg px-3 py-2 border border-red-200">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          {{ t('auth.error') }}
+        </div>
+        {% endif %}
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">{{ t('auth.email') }}</label>
+          <input type="email" name="email" required autocomplete="email"
+                 class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-gray-400"
+                 placeholder="name@firma.de" value="{{ email or '' }}" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wide">{{ t('auth.password') }}</label>
+          <input type="password" name="password" required autocomplete="current-password"
+                 class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-gray-400"
+                 placeholder="••••••••" />
+        </div>
+        <button type="submit"
+                class="w-full bg-brand-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+          {{ t('auth.login_btn') }}
+        </button>
+      </form>
+      <p class="text-xs text-gray-400 text-center mt-4">{{ t('auth.test_accounts') }}</p>
+    </div>
+
+    <!-- Dev bypass -->
+    <div class="mt-4">
+      <details class="group">
+        <summary class="flex items-center justify-center gap-2 text-xs text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg py-2.5 cursor-pointer list-none transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          {{ t('auth.dev_bypass') }}
+        </summary>
+        <div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <p class="text-xs font-medium text-amber-800 mb-3">{{ t('auth.dev_role') }}</p>
+          <div class="flex flex-col gap-2">
+            {% for role, cls in [('admin','bg-purple-100 text-purple-700 border-purple-200 hover:bg-purple-200'), ('approver','bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-200'), ('viewer','bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200')] %}
+            <a href="/dev-login?role={{ role }}"
+               class="text-sm font-medium py-2 px-3 rounded-lg border text-center transition-colors {{ cls }}">
+              {{ t('auth.role_' + role) }}
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}{{ t('export.title') }} — {{ t('auth.title') }}{% endblock %}
+{% block content %}
+<div class="p-6 max-w-4xl mx-auto">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">{{ t('export.title') }}</h1>
+    <p class="text-gray-500 text-sm mt-1">{{ t('export.subtitle') }}</p>
+  </div>
+
+  <!-- Format selector -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 mb-6">
+    <h2 class="text-sm font-semibold text-gray-700 mb-3">{{ t('export.format') }}</h2>
+    <div class="grid sm:grid-cols-2 gap-3">
+      {% set formats = [
+        ('sepa', 'SEPA XML',  t('export.sepa_desc'), 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4'),
+        ('csv',  'Bank CSV',  t('export.csv_desc'),  'M3 10h18M3 14h18M3 6h18M3 18h18'),
+      ] %}
+      {% for fmt_id, fmt_label, fmt_desc, icon_path in formats %}
+      <label class="relative flex flex-col gap-1.5 p-4 rounded-xl border-2 cursor-pointer transition-all
+                    has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 border-gray-200 hover:border-gray-300">
+        <input type="radio" name="export_format" value="{{ fmt_id }}" class="sr-only"
+               {% if fmt_id == 'sepa' %}checked{% endif %}
+               onchange="updateExportBtn(this.value)" />
+        <div class="flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="{{ icon_path }}"/>
+          </svg>
+          <span class="font-semibold text-sm text-gray-900">{{ fmt_label }}</span>
+        </div>
+        <p class="text-xs text-gray-500">{{ fmt_desc }}</p>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Invoice selection -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-4">
+    <div class="px-5 py-3.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleAll()" id="toggle-all-btn" class="text-gray-500 hover:text-brand-600 transition-colors">
+          <svg id="toggle-all-icon" xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+          </svg>
+        </button>
+        <span id="selection-label" class="text-sm font-medium text-gray-700">
+          {{ validated|length }} {{ t('export.approved') if validated|length == 1 else t('export.approved_pl') }}
+        </span>
+      </div>
+      <button id="export-btn" onclick="doExport()" disabled
+              class="bg-brand-600 text-white py-1.5 px-3 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-brand-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+        </svg>
+        <span id="export-btn-label">SEPA XML</span>
+      </button>
+    </div>
+
+    {% if not validated %}
+    <div class="flex flex-col items-center justify-center py-16 text-gray-400">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      <p class="font-medium text-gray-500">{{ t('export.empty') }}</p>
+      <p class="text-sm mt-1">{{ t('export.empty_sub') }}</p>
+      <a href="/invoices?status=extracted" class="mt-4 border border-gray-300 text-gray-600 py-1.5 px-3 rounded-lg text-xs font-medium hover:bg-gray-50 transition-colors">
+        {{ t('export.go_queue') }}
+      </a>
+    </div>
+    {% else %}
+    <div class="divide-y divide-gray-50" id="invoice-rows">
+      {% for inv in validated %}
+      {% set d = inv.extracted_data %}
+      <div class="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-50 transition-colors" id="export-row-{{ inv.id }}">
+        <input type="checkbox" value="{{ inv.id }}" onchange="updateSelection()"
+               class="w-4 h-4 text-brand-600 border-gray-300 rounded cursor-pointer flex-shrink-0">
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium text-gray-900 truncate">{{ d.vendor_name }}</p>
+          <p class="text-xs font-mono text-gray-400">{{ d.invoice_number }}</p>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <p class="text-sm font-semibold font-mono text-gray-900">{{ "%.2f"|format(d.gross_amount) }} {{ d.currency }}</p>
+          <p class="text-xs text-gray-400">{{ d.invoice_date }}</p>
+        </div>
+        <div class="flex-shrink-0 text-right w-32 hidden sm:block">
+          {% if d.vendor_iban %}
+          <p class="text-xs font-mono text-gray-500 truncate">{{ d.vendor_iban }}</p>
+          {% else %}
+          <p class="text-xs text-red-400">{{ t('export.no_iban') }}</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Total bar -->
+  <div id="total-bar" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-center justify-between">
+    <div>
+      <p id="total-label" class="text-sm text-brand-700 font-medium"></p>
+      <p id="total-amount" class="text-xs text-brand-500 mt-0.5"></p>
+    </div>
+    <button onclick="doExport()" class="bg-brand-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-brand-700 transition-colors flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+      </svg>
+      {{ t('export.btn') }}
+    </button>
+  </div>
+</div>
+
+<script>
+const tExp = {
+  approved: '{{ t("export.approved") }}',
+  approved_pl: '{{ t("export.approved_pl") }}',
+  selected: '{{ t("export.selected") }}',
+  total_sel: '{{ t("export.total_sel") }}',
+  total: '{{ t("export.total") }}',
+  exporting: '{{ t("export.exporting") }}',
+  btn: '{{ t("export.btn") }}',
+  done: '{{ t("export.done") }}',
+};
+
+const invoiceData = {
+  {% for inv in validated %}
+  '{{ inv.id }}': { amount: {{ inv.extracted_data.gross_amount }}, currency: '{{ inv.extracted_data.currency }}' },
+  {% endfor %}
+};
+
+let selectedFormat = 'sepa';
+
+function updateExportBtn(fmt) {
+  selectedFormat = fmt;
+  const labels = { sepa: 'SEPA XML', csv: 'Bank CSV' };
+  document.getElementById('export-btn-label').textContent = labels[fmt] || fmt.toUpperCase();
+}
+
+function getSelected() {
+  return [...document.querySelectorAll('#invoice-rows input[type=checkbox]:checked')].map(c => c.value);
+}
+
+function updateSelection() {
+  const sel = getSelected();
+  const all = document.querySelectorAll('#invoice-rows input[type=checkbox]');
+  const btn = document.getElementById('export-btn');
+  const bar = document.getElementById('total-bar');
+  const label = document.getElementById('selection-label');
+  const totalLabel = document.getElementById('total-label');
+  const totalAmount = document.getElementById('total-amount');
+
+  btn.disabled = sel.length === 0;
+
+  if (sel.length > 0) {
+    label.innerHTML = `${all.length} ${all.length===1?tExp.approved:tExp.approved_pl} <span class="text-brand-600">· ${sel.length} ${tExp.selected}</span>`;
+    bar.classList.remove('hidden');
+    const total = sel.reduce((s, id) => s + (invoiceData[id]?.amount || 0), 0);
+    totalLabel.textContent = `${sel.length} ${tExp.total_sel}`;
+    totalAmount.textContent = `${tExp.total}: ${new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(total)}`;
+  } else {
+    const count = all.length;
+    label.textContent = `${count} ${count===1?tExp.approved:tExp.approved_pl}`;
+    bar.classList.add('hidden');
+  }
+}
+
+function toggleAll() {
+  const checkboxes = [...document.querySelectorAll('#invoice-rows input[type=checkbox]')];
+  const allChecked = checkboxes.every(c => c.checked);
+  checkboxes.forEach(c => c.checked = !allChecked);
+  updateSelection();
+}
+
+function doExport() {
+  const sel = getSelected();
+  if (!sel.length) return;
+  const btn = document.getElementById('export-btn');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = tExp.exporting;
+
+  fetch('/export/sepa', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ invoice_ids: sel, format: selectedFormat })
+  })
+  .then(r => r.blob())
+  .then(blob => {
+    const ext = selectedFormat === 'sepa' ? 'xml' : 'csv';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `export_${new Date().toISOString().slice(0,10)}.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${sel.length} ${tExp.done}`);
+    setTimeout(() => location.reload(), 1500);
+  })
+  .catch(() => {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = document.getElementById('export-btn-label').textContent;
+  });
+}
+</script>
+{% endblock %}
